@@ -12,11 +12,13 @@ internal sealed class EyeDimAppContext : ApplicationContext
     private readonly NotifyIcon _notifyIcon;
     private readonly Icon _inactiveIcon;
     private readonly Icon _activeIcon;
-    private readonly List<DimOverlayForm> _overlays = [];
+    private readonly Dictionary<string, DimOverlayForm> _overlays = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly ToolStripMenuItem _toggleMenuItem;
+    private readonly ToolStripMenuItem _allMonitorsMenuItem;
+    private readonly ToolStripMenuItem _perMonitorMenuItem;
     private readonly ToolStripMenuItem _autoStartMenuItem;
-    private readonly Dictionary<int, ToolStripMenuItem> _levelMenuItems = [];
+    private readonly Dictionary<int, ToolStripMenuItem> _allMonitorLevelItems = [];
 
     private bool _isDimmed;
 
@@ -29,14 +31,16 @@ internal sealed class EyeDimAppContext : ApplicationContext
         _toggleMenuItem = new ToolStripMenuItem("어둡게 켜기 (Ctrl+Alt+D)", null, (_, _) => ToggleDim());
         _toggleMenuItem.Font = new Font(_toggleMenuItem.Font, FontStyle.Bold);
 
-        var levelMenu = new ToolStripMenuItem("어둡기 강도");
+        _allMonitorsMenuItem = new ToolStripMenuItem("모든 모니터");
         foreach (int percent in PresetPercents)
         {
             string label = percent == 50 ? "50% (기본)" : $"{percent}%";
-            var item = new ToolStripMenuItem(label, null, (_, _) => SetDimLevel(percent));
-            _levelMenuItems[percent] = item;
-            levelMenu.DropDownItems.Add(item);
+            var item = new ToolStripMenuItem(label, null, (_, _) => SetAllMonitorsLevel(percent));
+            _allMonitorLevelItems[percent] = item;
+            _allMonitorsMenuItem.DropDownItems.Add(item);
         }
+
+        _perMonitorMenuItem = new ToolStripMenuItem("개별 모니터");
 
         _autoStartMenuItem = new ToolStripMenuItem("Windows 시작 시 자동 실행", null, ToggleAutoStart)
         {
@@ -47,11 +51,13 @@ internal sealed class EyeDimAppContext : ApplicationContext
 
         var contextMenu = new ContextMenuStrip();
         contextMenu.Items.Add(_toggleMenuItem);
-        contextMenu.Items.Add(levelMenu);
+        contextMenu.Items.Add(_allMonitorsMenuItem);
+        contextMenu.Items.Add(_perMonitorMenuItem);
         contextMenu.Items.Add(new ToolStripSeparator());
         contextMenu.Items.Add(_autoStartMenuItem);
         contextMenu.Items.Add(new ToolStripSeparator());
         contextMenu.Items.Add(exitMenuItem);
+        contextMenu.Opening += (_, _) => RebuildPerMonitorMenu();
 
         _notifyIcon = new NotifyIcon
         {
@@ -96,6 +102,7 @@ internal sealed class EyeDimAppContext : ApplicationContext
         {
             RebuildOverlays();
         }
+        UpdateUiState();
     }
 
     private void ToggleDim()
@@ -107,24 +114,124 @@ internal sealed class EyeDimAppContext : ApplicationContext
         }
         else
         {
+            bool anyEnabled = Screen.AllScreens.Any(s => _settings.GetEffectiveDimPercent(s.DeviceName) > 0);
+            if (!anyEnabled)
+            {
+                _settings.EnableAllDisabledMonitors();
+                SettingsManager.Save(_settings);
+            }
+
             RebuildOverlays();
-            _isDimmed = true;
+            _isDimmed = _overlays.Count > 0;
         }
 
         UpdateUiState();
     }
 
-    private void SetDimLevel(int percent)
+    private void SetAllMonitorsLevel(int percent)
     {
-        _settings.DimPercent = percent;
+        _settings.SetAllMonitorsDimPercent(percent);
         SettingsManager.Save(_settings);
 
-        foreach (DimOverlayForm overlay in _overlays)
+        if (_isDimmed)
         {
-            overlay.SetDimPercent(percent);
+            RebuildOverlays();
         }
 
         UpdateUiState();
+    }
+
+    private void SetSingleMonitorLevel(string deviceName, int? percent)
+    {
+        _settings.SetMonitorDimPercent(deviceName, percent);
+        SettingsManager.Save(_settings);
+
+        if (_isDimmed)
+        {
+            Screen? targetScreen = Screen.AllScreens.FirstOrDefault(
+                s => string.Equals(s.DeviceName, deviceName, StringComparison.OrdinalIgnoreCase));
+
+            if (targetScreen is not null)
+            {
+                int effective = _settings.GetEffectiveDimPercent(deviceName);
+                if (effective <= 0)
+                {
+                    if (_overlays.Remove(deviceName, out DimOverlayForm? existing))
+                    {
+                        existing.Close();
+                        existing.Dispose();
+                    }
+                }
+                else if (_overlays.TryGetValue(deviceName, out DimOverlayForm? existing))
+                {
+                    existing.Bounds = targetScreen.Bounds;
+                    existing.SetDimPercent(effective);
+                    existing.EnsureTopMost();
+                }
+                else
+                {
+                    var overlay = new DimOverlayForm(targetScreen.Bounds, effective);
+                    overlay.Show();
+                    overlay.EnsureTopMost();
+                    _overlays[deviceName] = overlay;
+                }
+            }
+        }
+
+        UpdateUiState();
+    }
+
+    private void RebuildPerMonitorMenu()
+    {
+        _perMonitorMenuItem.DropDownItems.Clear();
+
+        Screen[] screens = Screen.AllScreens;
+        for (int i = 0; i < screens.Length; i++)
+        {
+            Screen screen = screens[i];
+            string deviceName = screen.DeviceName;
+            int effective = _settings.GetEffectiveDimPercent(deviceName);
+            bool hasOverride = _settings.MonitorDimPercents.ContainsKey(deviceName);
+
+            string primaryTag = screen.Primary ? "주, " : "";
+            string statusTag = effective <= 0
+                ? "사용 안 함"
+                : hasOverride ? $"{effective}% (개별)" : $"{effective}%";
+
+            string title = $"모니터 {i + 1} ({primaryTag}{screen.Bounds.Width}×{screen.Bounds.Height}) - {statusTag}";
+            var monitorItem = new ToolStripMenuItem(title)
+            {
+                Checked = effective > 0
+            };
+
+            var disableItem = new ToolStripMenuItem("사용 안 함", null, (_, _) => SetSingleMonitorLevel(deviceName, 0))
+            {
+                Checked = effective <= 0
+            };
+            monitorItem.DropDownItems.Add(disableItem);
+            monitorItem.DropDownItems.Add(new ToolStripSeparator());
+
+            var followGlobalItem = new ToolStripMenuItem(
+                $"전체 설정 따름 ({_settings.DimPercent}%)",
+                null,
+                (_, _) => SetSingleMonitorLevel(deviceName, null))
+            {
+                Checked = !hasOverride
+            };
+            monitorItem.DropDownItems.Add(followGlobalItem);
+
+            foreach (int percent in PresetPercents)
+            {
+                string label = percent == 50 ? "50% (기본)" : $"{percent}%";
+                var levelItem = new ToolStripMenuItem(label, null, (_, _) => SetSingleMonitorLevel(deviceName, percent))
+                {
+                    Checked = hasOverride && effective == percent
+                };
+                monitorItem.DropDownItems.Add(levelItem);
+            }
+
+            _perMonitorMenuItem.DropDownItems.Add(monitorItem);
+        }
     }
 
     private void ToggleAutoStart(object? sender, EventArgs e)
@@ -140,16 +247,22 @@ internal sealed class EyeDimAppContext : ApplicationContext
 
         foreach (Screen screen in Screen.AllScreens)
         {
-            var overlay = new DimOverlayForm(screen.Bounds, _settings.DimPercent);
+            int effective = _settings.GetEffectiveDimPercent(screen.DeviceName);
+            if (effective <= 0)
+            {
+                continue;
+            }
+
+            var overlay = new DimOverlayForm(screen.Bounds, effective);
             overlay.Show();
             overlay.EnsureTopMost();
-            _overlays.Add(overlay);
+            _overlays[screen.DeviceName] = overlay;
         }
     }
 
     private void HideOverlays()
     {
-        foreach (DimOverlayForm overlay in _overlays)
+        foreach (DimOverlayForm overlay in _overlays.Values)
         {
             overlay.Close();
             overlay.Dispose();
@@ -160,16 +273,30 @@ internal sealed class EyeDimAppContext : ApplicationContext
     private void UpdateUiState()
     {
         _notifyIcon.Icon = _isDimmed ? _activeIcon : _inactiveIcon;
-        _notifyIcon.Text = _isDimmed
-            ? $"EyeDim - {_settings.DimPercent}% 어둡게 켜짐 (Ctrl+Alt+D)"
-            : "EyeDim - 꺼짐 (Ctrl+Alt+D)";
+
+        int totalScreens = Screen.AllScreens.Length;
+        int enabledScreens = Screen.AllScreens.Count(s => _settings.GetEffectiveDimPercent(s.DeviceName) > 0);
+
+        if (_isDimmed)
+        {
+            string scope = enabledScreens == totalScreens
+                ? $"모든 모니터 {_settings.DimPercent}%"
+                : $"{enabledScreens}/{totalScreens}대 모니터 켜짐";
+            _notifyIcon.Text = $"EyeDim - {scope} (Ctrl+Alt+D)";
+        }
+        else
+        {
+            _notifyIcon.Text = "EyeDim - 꺼짐 (Ctrl+Alt+D)";
+        }
+
         _toggleMenuItem.Text = _isDimmed
             ? "어둡게 끄기 (Ctrl+Alt+D)"
             : "어둡게 켜기 (Ctrl+Alt+D)";
 
-        foreach ((int percent, ToolStripMenuItem item) in _levelMenuItems)
+        bool uniformGlobal = !_settings.HasCustomMonitorSettings;
+        foreach ((int percent, ToolStripMenuItem item) in _allMonitorLevelItems)
         {
-            item.Checked = percent == _settings.DimPercent;
+            item.Checked = uniformGlobal && percent == _settings.DimPercent;
         }
     }
 

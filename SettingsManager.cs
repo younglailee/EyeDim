@@ -6,6 +6,54 @@ namespace EyeDim;
 internal sealed class AppSettings
 {
     public int DimPercent { get; set; } = 50;
+    public Dictionary<string, int> MonitorDimPercents { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public int GetEffectiveDimPercent(string deviceName)
+    {
+        if (MonitorDimPercents.TryGetValue(deviceName, out int value))
+        {
+            return value <= 0 ? 0 : Math.Clamp(value, 10, 90);
+        }
+
+        return Math.Clamp(DimPercent, 10, 90);
+    }
+
+    public bool HasCustomMonitorSettings => MonitorDimPercents.Count > 0;
+
+    public void SetAllMonitorsDimPercent(int percent)
+    {
+        DimPercent = Math.Clamp(percent, 10, 90);
+        MonitorDimPercents.Clear();
+    }
+
+    public void SetMonitorDimPercent(string deviceName, int? percent)
+    {
+        if (percent is null)
+        {
+            MonitorDimPercents.Remove(deviceName);
+        }
+        else if (percent.Value <= 0)
+        {
+            MonitorDimPercents[deviceName] = 0;
+        }
+        else
+        {
+            MonitorDimPercents[deviceName] = Math.Clamp(percent.Value, 10, 90);
+        }
+    }
+
+    public void EnableAllDisabledMonitors()
+    {
+        List<string> disabledKeys = MonitorDimPercents
+            .Where(kv => kv.Value <= 0)
+            .Select(kv => kv.Key)
+            .ToList();
+
+        foreach (string key in disabledKeys)
+        {
+            MonitorDimPercents.Remove(key);
+        }
+    }
 }
 
 internal static class SettingsManager
@@ -30,6 +78,9 @@ internal static class SettingsManager
                 if (settings is not null)
                 {
                     settings.DimPercent = Math.Clamp(settings.DimPercent, 10, 90);
+                    settings.MonitorDimPercents = settings.MonitorDimPercents is null
+                        ? new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+                        : new Dictionary<string, int>(settings.MonitorDimPercents, StringComparer.OrdinalIgnoreCase);
                     return settings;
                 }
             }
