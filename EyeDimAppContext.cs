@@ -18,6 +18,7 @@ internal sealed class EyeDimAppContext : ApplicationContext
     private readonly ToolStripMenuItem _allMonitorsMenuItem;
     private readonly ToolStripMenuItem _perMonitorMenuItem;
     private readonly ToolStripMenuItem _autoStartMenuItem;
+    private readonly ContextMenuStrip _contextMenu;
     private readonly Dictionary<int, ToolStripMenuItem> _allMonitorLevelItems = [];
 
     private bool _isDimmed;
@@ -49,20 +50,26 @@ internal sealed class EyeDimAppContext : ApplicationContext
 
         var exitMenuItem = new ToolStripMenuItem("종료", null, (_, _) => ExitThread());
 
-        var contextMenu = new ContextMenuStrip();
-        contextMenu.Items.Add(_toggleMenuItem);
-        contextMenu.Items.Add(_allMonitorsMenuItem);
-        contextMenu.Items.Add(_perMonitorMenuItem);
-        contextMenu.Items.Add(new ToolStripSeparator());
-        contextMenu.Items.Add(_autoStartMenuItem);
-        contextMenu.Items.Add(new ToolStripSeparator());
-        contextMenu.Items.Add(exitMenuItem);
-        contextMenu.Opening += (_, _) => RebuildPerMonitorMenu();
+        _contextMenu = new ContextMenuStrip();
+        _contextMenu.Items.Add(_toggleMenuItem);
+        _contextMenu.Items.Add(_allMonitorsMenuItem);
+        _contextMenu.Items.Add(_perMonitorMenuItem);
+        _contextMenu.Items.Add(new ToolStripSeparator());
+        _contextMenu.Items.Add(_autoStartMenuItem);
+        _contextMenu.Items.Add(new ToolStripSeparator());
+        _contextMenu.Items.Add(exitMenuItem);
+        _contextMenu.Opening += (_, _) =>
+        {
+            RebuildPerMonitorMenu();
+            ThemeManager.ApplyTheme(_contextMenu);
+        };
+
+        ThemeManager.ApplyTheme(_contextMenu);
 
         _notifyIcon = new NotifyIcon
         {
             Icon = _inactiveIcon,
-            ContextMenuStrip = contextMenu,
+            ContextMenuStrip = _contextMenu,
             Visible = true
         };
         _notifyIcon.MouseClick += OnTrayMouseClick;
@@ -75,6 +82,7 @@ internal sealed class EyeDimAppContext : ApplicationContext
             (uint)Keys.D);
 
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
 
         UpdateUiState();
 
@@ -103,6 +111,11 @@ internal sealed class EyeDimAppContext : ApplicationContext
             RebuildOverlays();
         }
         UpdateUiState();
+    }
+
+    private void OnUserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e)
+    {
+        ThemeManager.ApplyTheme(_contextMenu);
     }
 
     private void ToggleDim()
@@ -303,6 +316,7 @@ internal sealed class EyeDimAppContext : ApplicationContext
     protected override void ExitThreadCore()
     {
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         NativeMethods.UnregisterHotKey(_hotkeyWindow.Handle, HotkeyId);
         _hotkeyWindow.DestroyHandle();
 
