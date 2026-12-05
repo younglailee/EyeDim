@@ -29,6 +29,12 @@ dotnet publish -c Release -r win-x64 --no-self-contained -o publish
 
 ---
 
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
+---
+
 ## English
 
 ### Features
@@ -49,3 +55,9 @@ Requires .NET 8 SDK (Windows, x64).
 ```powershell
 dotnet publish -c Release -r win-x64 --no-self-contained -o publish
 ```
+
+---
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
