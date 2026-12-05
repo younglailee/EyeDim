@@ -27,6 +27,20 @@ A lightweight 64-bit Windows 11 system tray utility that dims your screens with 
 dotnet publish -c Release -r win-x64 --no-self-contained -o publish
 ```
 
+### 릴리즈 노트
+
+- **v1.2.0** — 64비트 & 시스템 테마 & 오픈소스 배포
+  - 64비트(`x64`) 빌드 타깃 고정
+  - Windows 11 시스템 테마(다크/라이트 모드)에 맞춘 트레이 메뉴 자동 렌더링
+  - 한/영 README, MIT 라이선스 및 `release/` 배포 폴더(`EyeDim.exe`, 설명서, `LICENSE`) 구성
+- **v1.1.0** — 다중 모니터 제어 & 앱 아이콘
+  - **모든 모니터** 일괄 설정 및 **개별 모니터**별(`사용 안 함`, `전체 설정 따름`, 개별 강도) 제어 메뉴 추가
+  - 멀티 해상도(16×16 ~ 256×256) `EyeDim.ico` 앱 아이콘 제작 및 적용
+- **v1.0.0** — 최초 릴리즈
+  - 전역 단축키(`Ctrl + Alt + D`)로 화면 어둡기(기본 50%) 즉시 전환
+  - 클릭 통과 오버레이(마우스 커서 가시성 유지) 및 디스플레이 구성 변경 자동 대응
+  - 시스템 트레이 아이콘 좌클릭 전환, 강도 프리셋(`30%`, `50%`, `70%`, `80%`), Windows 자동 실행 지원
+
 ---
 
 ## English
@@ -49,6 +63,20 @@ Requires .NET 8 SDK (Windows, x64).
 ```powershell
 dotnet publish -c Release -r win-x64 --no-self-contained -o publish
 ```
+
+### Release Notes
+
+- **v1.2.0** — x64, System Theme & Open-Source Release
+  - Enforced 64-bit (`x64`) platform target
+  - Added automatic Windows 11 Dark / Light mode theming for the tray context menu
+  - Added bilingual (Korean/English) documentation, MIT License, and `release/` package (`EyeDim.exe`, guide, `LICENSE`)
+- **v1.1.0** — Multi-Monitor Control & App Icon
+  - Added **All Monitors** batch control and **Per-Monitor** configuration (`Disabled`, `Follow Global`, or custom dim levels)
+  - Designed and embedded multi-resolution (`16×16` to `256×256`) `EyeDim.ico` application icon
+- **v1.0.0** — Initial Release
+  - Instant screen dimming toggle (50% default) via global hotkey (`Ctrl + Alt + D`)
+  - Click-through topmost overlay keeping the hardware mouse cursor bright and visible, with automatic display layout updates
+  - Left-click tray toggle, dim presets (`30%`, `50%`, `70%`, `80%`), and `Start with Windows` support
 
 ---
 

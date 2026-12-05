@@ -21,6 +21,11 @@ A lightweight 64-bit Windows 11 system tray utility that dims your screens with 
 - **Windows 시작 시 자동 실행**: 윈도우 로그인 시 자동 실행 켜기/끄기
 - **종료**: 프로그램 종료
 
+### 릴리즈 노트
+- **v1.2.0**: 64비트(`x64`) 타깃 고정, Windows 11 시스템 테마(다크/라이트 모드) 추종 트레이 메뉴, MIT 라이선스 및 배포 패키지 구성
+- **v1.1.0**: 모든 모니터 / 개별 모니터별 어둡기 설정 지원, `EyeDim.ico` 앱 아이콘 제작 및 적용
+- **v1.0.0**: `Ctrl + Alt + D` 전역 단축키(기본 50%), 클릭 통과 오버레이, 트레이 제어 및 Windows 자동 실행 최초 구현
+
 ---
 
 ## English
@@ -37,6 +42,11 @@ A lightweight 64-bit Windows 11 system tray utility that dims your screens with 
 - **Per-Monitor**: Configure each monitor independently (`Disabled`, `Follow Global`, or `30%`, `50%`, `70%`, `80%`)
 - **Start with Windows**: Enable or disable launching automatically at sign-in
 - **Exit**: Close EyeDim
+
+### Release Notes
+- **v1.2.0**: Enforced `x64` target, Windows 11 Dark/Light system theme support for tray menu, MIT License, and release package
+- **v1.1.0**: Added All Monitors / Per-Monitor dimming controls and custom `EyeDim.ico` app icon
+- **v1.0.0**: Initial release with `Ctrl + Alt + D` global hotkey (50% default), click-through overlay, tray controls, and Windows startup option
 
 ---
 
